@@ -1,14 +1,22 @@
 package ru.magmaworld.expcases;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Transformation;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,7 +52,12 @@ public class CaseStorage {
 
         if (data.isConfigurationSection("blocks")) {
             for (String locKey : data.getConfigurationSection("blocks").getKeys(false)) {
-                blockLocations.put(locKey, data.getString("blocks." + locKey));
+                String caseId = data.getString("blocks." + locKey);
+                blockLocations.put(locKey, caseId);
+                Location loc = stringToLoc(locKey);
+                if (loc != null) {
+                    spawnHologram(loc, caseId);
+                }
             }
         }
 
@@ -86,19 +99,61 @@ public class CaseStorage {
         } catch (IOException e) {
             e.printStackTrace();
         }
-    }
+                }
         private String locToString(Location loc) {
         return loc.getWorld().getName() + ";" + loc.getBlockX() + ";" + loc.getBlockY() + ";" + loc.getBlockZ();
     }
 
+    private Location stringToLoc(String str) {
+        String[] parts = str.split(";");
+        if (parts.length != 4) return null;
+        World world = Bukkit.getWorld(parts[0]);
+        if (world == null) return null;
+        return new Location(world, Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
+    }
+
+    public void spawnHologram(Location blockLoc, String caseId) {
+        removeHologram(blockLoc);
+        Location holoLoc = blockLoc.clone().add(0.5, 1.25, 0.5);
+        blockLoc.getWorld().spawn(holoLoc, TextDisplay.class, td -> {
+            String title = plugin.getConfig().getString("cases." + caseId + ".gui-title", caseId.toUpperCase());
+            int cost = plugin.getConfig().getInt("cases." + caseId + ".exp-cost", 15);
+            Component text = plugin.color("&f" + title + "\n&7Нажмите, чтобы открыть &8(&a" + cost + " ур.&8)")
+                    .decoration(TextDecoration.ITALIC, false);
+            td.text(text);
+            td.setBillboard(Display.Billboard.CENTER);
+            td.setSeeThrough(false);
+            td.setShadowed(true);
+            td.setPersistent(false);
+            Transformation tr = td.getTransformation();
+            tr.getScale().set(0.65f, 0.65f, 0.65f);
+            td.setTransformation(tr);
+            td.addScoreboardTag("magma_exp_case_holo");
+        });
+    }
+
+    public void removeHologram(Location blockLoc) {
+        if (blockLoc == null || blockLoc.getWorld() == null) return;
+        Location center = blockLoc.clone().add(0.5, 1.25, 0.5);
+        for (Entity entity : center.getWorld().getNearbyEntities(center, 0.8, 1.2, 0.8)) {
+            if (entity instanceof TextDisplay && entity.getScoreboardTags().contains("magma_exp_case_holo")) {
+                entity.remove();
+            }
+        }
+    }
+
     public void setCaseBlock(Location loc, String caseId) {
         blockLocations.put(locToString(loc), caseId);
+        spawnHologram(loc, caseId);
         saveAll();
     }
 
     public boolean removeCaseBlock(Location loc) {
         boolean removed = blockLocations.remove(locToString(loc)) != null;
-        if (removed) saveAll();
+        if (removed) {
+            removeHologram(loc);
+            saveAll();
+        }
         return removed;
     }
 
@@ -134,10 +189,10 @@ public class CaseStorage {
         ItemMeta meta = hook.getItemMeta();
         if (meta != null) {
             String keyName = plugin.getConfig().getString("cases." + caseId + ".key-name", "&eКлюч от кейса");
-            meta.displayName(plugin.color(keyName));
+            meta.displayName(plugin.color(keyName).decoration(TextDecoration.ITALIC, false));
             meta.lore(List.of(
-                    plugin.color("&7Нажмите &eПКМ &7по блоку кейса на спавне,"),
-                    plugin.color("&7чтобы открыть без траты опыта.")
+                    plugin.color("&7Нажмите &eПКМ &7по блоку кейса на спавне,").decoration(TextDecoration.ITALIC, false),
+                    plugin.color("&7чтобы открыть без траты опыта.").decoration(TextDecoration.ITALIC, false)
             ));
             meta.addEnchant(Enchantment.UNBREAKING, 1, true);
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
@@ -151,4 +206,5 @@ public class CaseStorage {
         if (item == null || item.getType() != Material.TRIPWIRE_HOOK || !item.hasItemMeta()) return null;
         return item.getItemMeta().getPersistentDataContainer().get(plugin.getKeyTag(), PersistentDataType.STRING);
     }
-}
+                                                 }
+        
