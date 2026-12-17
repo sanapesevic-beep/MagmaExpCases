@@ -1,9 +1,7 @@
 package ru.magmaworld.expcases;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
@@ -53,12 +51,13 @@ public class CaseStorage {
         if (plugin.getConfig().isConfigurationSection("cases")) {
             for (String caseId : plugin.getConfig().getConfigurationSection("cases").getKeys(false)) {
                 List<ItemStack> items = new ArrayList<>();
-                List<String> encodedList = data.getStringList("loot." + caseId);
-                for (String base64 : encodedList) {
-                    try {
-                        byte[] bytes = Base64.getDecoder().decode(base64);
-                        items.add(ItemStack.deserializeBytes(bytes));
-                    } catch (Exception ignored) {}
+                List<?> rawList = data.getList("loot." + caseId);
+                if (rawList != null) {
+                    for (Object obj : rawList) {
+                        if (obj instanceof ItemStack item) {
+                            items.add(item);
+                        }
+                    }
                 }
                 caseLoot.put(caseId, items);
             }
@@ -73,13 +72,13 @@ public class CaseStorage {
 
         data.set("loot", null);
         for (Map.Entry<String, List<ItemStack>> entry : caseLoot.entrySet()) {
-            List<String> encodedList = new ArrayList<>();
+            List<ItemStack> validItems = new ArrayList<>();
             for (ItemStack item : entry.getValue()) {
                 if (item != null && item.getType() != Material.AIR) {
-                    encodedList.add(Base64.getEncoder().encodeToString(item.serializeBytes()));
+                    validItems.add(item);
                 }
             }
-            data.set("loot." + entry.getKey(), encodedList);
+            data.set("loot." + entry.getKey(), validItems);
         }
 
         try {
@@ -88,7 +87,7 @@ public class CaseStorage {
             e.printStackTrace();
         }
     }
-      private String locToString(Location loc) {
+        private String locToString(Location loc) {
         return loc.getWorld().getName() + ";" + loc.getBlockX() + ";" + loc.getBlockY() + ";" + loc.getBlockZ();
     }
 
