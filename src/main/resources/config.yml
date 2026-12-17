@@ -1,0 +1,68 @@
+messages:
+  prefix: "&6&lMagmaWorld &8| &f"
+  no-exp: "&cУ вас недостаточно опыта! Нужно: &e%cost% ур."
+  no-keys: "&cУ вас нет доступных ключей для этого кейса!"
+  wrong-key: "&cЭтот ключ не подходит для данного кейса!"
+  already-rolling: "&cВы уже открываете кейс! Дождитесь окончания прокрутки."
+  won-item: "&aВы выиграли: &f%item% &7(x%amount%)"
+  case-bound: "&aБлок успешно привязан к кейсу &e%case%&a!"
+  case-unbound: "&cПривязка кейса с блока удалена!"
+  reload: "&aКонфигурация плагина успешно перезагружена!"
+
+cases:
+  resources:
+    name: "&b| Кейс с ресурсами"
+    gui-title: "КЕЙС С РЕСУРСАМИ"
+    exp-cost: 15
+    pane-material: LIGHT_BLUE_STAINED_GLASS_PANE
+    dye-material: LIGHT_BLUE_DYE
+    key-name: "&bКлюч от кейса с ресурсами"
+    lore:
+      - "&7Содержит:"
+      - "&8• &eРедкое: &fтотем, чарка, незеритовый слиток"
+      - "&8• &eЦенное: &fалмазы, золото, незеритовый лом"
+      - "&8• &eБлоки и еда: &fобсидиан, опыт, фейерверки"
+  tools:
+    name: "&a| Кейс с инструментами"
+    gui-title: "КЕЙС С ИНСТРУМЕНТАМИ"
+    exp-cost: 30
+    pane-material: LIME_STAINED_GLASS_PANE
+    dye-material: LIME_DYE
+    key-name: "&aКлюч от кейса с инструментами"
+    lore:
+      - "&7Содержит:"
+      - "&fАлмазные и незеритовые инструменты"
+      - "&fс уникальными зачарованиями"
+  talismans:
+    name: "&5| Кейс с талисманами"
+    gui-title: "КЕЙС С ТАЛИСМАНАМИ"
+    exp-cost: 75
+    pane-material: PURPLE_STAINED_GLASS_PANE
+    dye-material: PURPLE_DYE
+    key-name: "&5Ключ от кейса с талисманами"
+    lore:
+      - "&7Содержит:"
+      - "&fУникальные талисманы и сферы сервера"
+  armor:
+    name: "&f| Кейс с бронёй"
+    gui-title: "КЕЙС С БРОНЁЙ"
+    exp-cost: 45
+    pane-material: WHITE_STAINED_GLASS_PANE
+    dye-material: WHITE_DYE
+    key-name: "&fКлюч от кейса с бронёй"
+    lore:
+      - "&7Содержит:"
+      - "&fАлмазную и незеритовую броню"
+      - "&fс топовыми зачарованиями"
+  weapon:
+    name: "&c| Кейс с оружием"
+    gui-title: "КЕЙС С ОРУЖИЕМ"
+    exp-cost: 40
+    pane-material: RED_STAINED_GLASS_PANE
+    dye-material: RED_DYE
+    key-name: "&cКлюч от кейса с оружием"
+    lore:
+      - "&7Содержит:"
+      - "&fАлмазные и незеритовые мечи"
+      - "&fс высокими зачарованиями"
+      
