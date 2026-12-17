@@ -6,6 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
@@ -21,15 +22,30 @@ import org.bukkit.util.Transformation;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class CaseStorage {
+
+    public static class LootEntry {
+        private ItemStack item;
+        private int weight;
+
+        public LootEntry(ItemStack item, int weight) {
+            this.item = item;
+            this.weight = Math.max(1, weight);
+        }
+
+        public ItemStack getItem() { return item; }
+        public int getWeight() { return weight; }
+        public void setWeight(int weight) { this.weight = Math.max(1, weight); }
+    }
 
     private final MagmaExpCasesPlugin plugin;
     private final File dataFile;
     private FileConfiguration data;
 
     private final Map<String, String> blockLocations = new HashMap<>();
-    private final Map<String, List<ItemStack>> caseLoot = new HashMap<>();
+    private final Map<String, List<LootEntry>> caseLoot = new HashMap<>();
 
     public CaseStorage(MagmaExpCasesPlugin plugin) {
         this.plugin = plugin;
@@ -55,43 +71,52 @@ public class CaseStorage {
                 String caseId = data.getString("blocks." + locKey);
                 blockLocations.put(locKey, caseId);
                 Location loc = stringToLoc(locKey);
-                if (loc != null) {
-                    spawnHologram(loc, caseId);
-                }
+                if (loc != null) spawnHologram(loc, caseId);
             }
         }
 
         if (plugin.getConfig().isConfigurationSection("cases")) {
             for (String caseId : plugin.getConfig().getConfigurationSection("cases").getKeys(false)) {
-                List<ItemStack> items = new ArrayList<>();
-                List<?> rawList = data.getList("loot." + caseId);
-                if (rawList != null) {
-                    for (Object obj : rawList) {
-                        if (obj instanceof ItemStack item) {
-                            items.add(item);
+                List<LootEntry> entries = new ArrayList<>();
+                ConfigurationSection sec = data.getConfigurationSection("weighted-loot." + caseId);
+                if (sec != null) {
+                    for (String idx : sec.getKeys(false)) {
+                        ItemStack item = sec.getItemStack(idx + ".item");
+                        int weight = sec.getInt(idx + ".weight", 10);
+                        if (item != null && item.getType() != Material.AIR) {
+                            entries.add(new LootEntry(item, weight));
+                        }
+                    }
+                } else {
+                    List<?> oldList = data.getList("loot." + caseId);
+                    if (oldList != null) {
+                        for (Object obj : oldList) {
+                            if (obj instanceof ItemStack item && item.getType() != Material.AIR) {
+                                entries.add(new LootEntry(item, 10));
+                            }
                         }
                     }
                 }
-                caseLoot.put(caseId, items);
+                caseLoot.put(caseId, entries);
             }
         }
     }
-
-    public void saveAll() {
+        public void saveAll() {
         data.set("blocks", null);
         for (Map.Entry<String, String> entry : blockLocations.entrySet()) {
             data.set("blocks." + entry.getKey(), entry.getValue());
         }
 
-        data.set("loot", null);
-        for (Map.Entry<String, List<ItemStack>> entry : caseLoot.entrySet()) {
-            List<ItemStack> validItems = new ArrayList<>();
-            for (ItemStack item : entry.getValue()) {
-                if (item != null && item.getType() != Material.AIR) {
-                    validItems.add(item);
+        data.set("weighted-loot", null);
+        for (Map.Entry<String, List<LootEntry>> entry : caseLoot.entrySet()) {
+            int i = 0;
+            for (LootEntry lootEntry : entry.getValue()) {
+                if (lootEntry.getItem() != null && lootEntry.getItem().getType() != Material.AIR) {
+                    data.set("weighted-loot." + entry.getKey() + "." + i + ".item", lootEntry.getItem());
+                    data.set("weighted-loot." + entry.getKey() + "." + i + ".weight", lootEntry.getWeight());
+                    i++;
                 }
             }
-            data.set("loot." + entry.getKey(), validItems);
         }
 
         try {
@@ -99,8 +124,9 @@ public class CaseStorage {
         } catch (IOException e) {
             e.printStackTrace();
         }
-                }
-        private String locToString(Location loc) {
+    }
+
+    private String locToString(Location loc) {
         return loc.getWorld().getName() + ";" + loc.getBlockX() + ";" + loc.getBlockY() + ";" + loc.getBlockZ();
     }
 
@@ -175,13 +201,27 @@ public class CaseStorage {
         setVirtualKeys(uuid, caseId, getVirtualKeys(uuid, caseId) + amount);
     }
 
-    public List<ItemStack> getLoot(String caseId) {
+    public List<LootEntry> getLootEntries(String caseId) {
         return caseLoot.computeIfAbsent(caseId, k -> new ArrayList<>());
     }
 
-    public void setLoot(String caseId, List<ItemStack> items) {
-        caseLoot.put(caseId, items);
+    public void setLootEntries(String caseId, List<LootEntry> entries) {
+        caseLoot.put(caseId, entries);
         saveAll();
+    }
+
+    public ItemStack rollWeightedReward(String caseId) {
+        List<LootEntry> list = getLootEntries(caseId);
+        if (list.isEmpty()) return null;
+        int totalWeight = 0;
+        for (LootEntry e : list) totalWeight += e.getWeight();
+        int r = ThreadLocalRandom.current().nextInt(totalWeight);
+        int current = 0;
+        for (LootEntry e : list) {
+            current += e.getWeight();
+            if (r < current) return e.getItem().clone();
+        }
+        return list.get(0).getItem().clone();
     }
 
     public ItemStack createPhysicalKey(String caseId, int amount) {
@@ -206,5 +246,4 @@ public class CaseStorage {
         if (item == null || item.getType() != Material.TRIPWIRE_HOOK || !item.hasItemMeta()) return null;
         return item.getItemMeta().getPersistentDataContainer().get(plugin.getKeyTag(), PersistentDataType.STRING);
     }
-                                                 }
-        
+}
