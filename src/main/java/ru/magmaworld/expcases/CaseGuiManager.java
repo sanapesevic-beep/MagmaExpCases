@@ -1,6 +1,7 @@
 package ru.magmaworld.expcases;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -38,7 +39,7 @@ public class CaseGuiManager implements Listener {
 
     public static class MenuHolder implements InventoryHolder {
         final String caseId;
-        final String type; // PREVIEW, ROLLING, EDITOR
+        final String type;
 
         MenuHolder(String caseId, String type) {
             this.caseId = caseId;
@@ -56,51 +57,54 @@ public class CaseGuiManager implements Listener {
 
         ActiveRoll(ItemStack reward) { this.reward = reward; }
     }
-      public void openPreview(Player player, String caseId) {
+
+    private Component cleanText(String raw) {
+        return plugin.color(raw).decoration(TextDecoration.ITALIC, false);
+    }
+        public void openPreview(Player player, String caseId) {
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("cases." + caseId);
         if (sec == null) return;
 
-        Component title = plugin.color(sec.getString("gui-title", "КЕЙС"));
+        Component title = cleanText(sec.getString("gui-title", "КЕЙС"));
         Inventory inv = Bukkit.createInventory(new MenuHolder(caseId, "PREVIEW"), 54, title);
 
         Material paneMat = Material.matchMaterial(sec.getString("pane-material", "LIGHT_BLUE_STAINED_GLASS_PANE"));
         ItemStack pane = makeDecor(paneMat != null ? paneMat : Material.LIGHT_BLUE_STAINED_GLASS_PANE);
         for (int i = 0; i < 54; i++) inv.setItem(i, pane);
 
-        ItemStack gray = makeDecor(Material.GRAY_STAINED_GLASS_PANE);
-        for (int s : new int[]{12, 14, 21, 23, 30, 32}) inv.setItem(s, gray);
-
+        // Решётки крестом вокруг центрального слота 22 (как на скриншоте)
         ItemStack bars = makeDecor(Material.IRON_BARS);
-        inv.setItem(13, bars);
-        inv.setItem(22, bars);
-        inv.setItem(31, bars);
+        for (int s : new int[]{13, 21, 23, 31}) {
+            inv.setItem(s, bars);
+        }
 
+        // Краситель строго по центру (слот 22)
         Material dyeMat = Material.matchMaterial(sec.getString("dye-material", "LIGHT_BLUE_DYE"));
         ItemStack dye = new ItemStack(dyeMat != null ? dyeMat : Material.LIGHT_BLUE_DYE);
         ItemMeta meta = dye.getItemMeta();
         if (meta != null) {
-            meta.displayName(plugin.color(sec.getString("name", "&b| Кейс")));
+            meta.displayName(cleanText(sec.getString("name", "&b| Кейс")));
             List<Component> lore = new ArrayList<>();
             for (String line : sec.getStringList("lore")) {
-                lore.add(plugin.color(line));
+                lore.add(cleanText(line));
             }
             int keys = storage.getVirtualKeys(player.getUniqueId(), caseId);
             int cost = sec.getInt("exp-cost", 15);
             lore.add(Component.empty());
-            lore.add(plugin.color("&7Доступно кейсов: &b" + keys));
-            lore.add(plugin.color("&eЛКМ &7- открыть за ключ"));
-            lore.add(plugin.color("&eПКМ &7- купить и открыть за &a" + cost + " уровней"));
+            lore.add(cleanText("&7Доступно кейсов: &b" + keys));
+            lore.add(cleanText("&eЛКМ &7- открыть за ключ"));
+            lore.add(cleanText("&eПКМ &7- купить и открыть за &a" + cost + " уровней"));
             lore.add(Component.empty());
-            lore.add(plugin.color("&7Есть физический ключ? Нажмите им &eПКМ &7по блоку кейса."));
+            lore.add(cleanText("&7Есть физический ключ? Нажмите им &eПКМ &7по блоку кейса."));
             meta.lore(lore);
             dye.setItemMeta(meta);
         }
-        inv.setItem(40, dye);
+        inv.setItem(22, dye);
         player.openInventory(inv);
     }
 
     public void openEditor(Player player, String caseId) {
-        Inventory inv = Bukkit.createInventory(new MenuHolder(caseId, "EDITOR"), 54, plugin.color("&8Редактор лута: " + caseId));
+        Inventory inv = Bukkit.createInventory(new MenuHolder(caseId, "EDITOR"), 54, cleanText("&8Редактор лута: " + caseId));
         List<ItemStack> loot = storage.getLoot(caseId);
         for (int i = 0; i < Math.min(loot.size(), 54); i++) {
             inv.setItem(i, loot.get(i).clone());
@@ -115,25 +119,22 @@ public class CaseGuiManager implements Listener {
         }
         List<ItemStack> loot = storage.getLoot(caseId);
         if (loot.isEmpty()) {
-            player.sendMessage(plugin.color("&cВ этом кейсе пока не настроен лут! (/expcase editor " + caseId + ")"));
+            player.sendMessage(cleanText("&cВ этом кейсе пока не настроен лут! (/expcase editor " + caseId + ")"));
             return;
         }
 
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("cases." + caseId);
-        Component title = plugin.color(sec != null ? sec.getString("gui-title", "КЕЙС") : "КЕЙС");
+        Component title = cleanText(sec != null ? sec.getString("gui-title", "КЕЙС") : "КЕЙС");
         Inventory inv = Bukkit.createInventory(new MenuHolder(caseId, "ROLLING"), 54, title);
 
         Material paneMat = Material.matchMaterial(sec != null ? sec.getString("pane-material", "LIGHT_BLUE_STAINED_GLASS_PANE") : "LIGHT_BLUE_STAINED_GLASS_PANE");
         ItemStack pane = makeDecor(paneMat != null ? paneMat : Material.LIGHT_BLUE_STAINED_GLASS_PANE);
         for (int i = 0; i < 54; i++) inv.setItem(i, pane);
 
-        ItemStack gray = makeDecor(Material.GRAY_STAINED_GLASS_PANE);
-        for (int s : new int[]{12, 14, 21, 23, 30, 32}) inv.setItem(s, gray);
-
         ItemStack bars = makeDecor(Material.IRON_BARS);
-        inv.setItem(13, bars);
-        inv.setItem(22, bars);
-        inv.setItem(31, bars);
+        for (int s : new int[]{13, 21, 23, 31}) {
+            inv.setItem(s, bars);
+        }
 
         ItemStack wonItem = loot.get(ThreadLocalRandom.current().nextInt(loot.size())).clone();
         ActiveRoll roll = new ActiveRoll(wonItem);
@@ -149,15 +150,8 @@ public class CaseGuiManager implements Listener {
                     return;
                 }
                 step++;
-                inv.setItem(31, inv.getItem(22));
-                inv.setItem(22, inv.getItem(13));
-                if (step == 24) {
-                    inv.setItem(13, roll.reward.clone());
-                } else {
-                    inv.setItem(13, loot.get(ThreadLocalRandom.current().nextInt(loot.size())).clone());
-                }
-                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
                 if (step >= 25) {
+                    inv.setItem(22, roll.reward.clone());
                     roll.task.cancel();
                     player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
                     finishRoll(player);
@@ -166,11 +160,14 @@ public class CaseGuiManager implements Listener {
                             player.closeInventory();
                         }
                     }, 30L);
+                } else {
+                    inv.setItem(22, loot.get(ThreadLocalRandom.current().nextInt(loot.size())).clone());
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
                 }
             }
         }, 0L, 3L);
-    }
-      private ItemStack makeDecor(Material mat) {
+                        }
+                    private ItemStack makeDecor(Material mat) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
@@ -196,7 +193,7 @@ public class CaseGuiManager implements Listener {
                 ? PlainTextComponentSerializer.plainText().serialize(prize.getItemMeta().displayName())
                 : prize.getType().name();
         String raw = plugin.getConfig().getString("messages.prefix", "") + plugin.getConfig().getString("messages.won-item", "");
-        player.sendMessage(plugin.color(raw.replace("%item%", itemName).replace("%amount%", String.valueOf(prize.getAmount()))));
+        player.sendMessage(cleanText(raw.replace("%item%", itemName).replace("%amount%", String.valueOf(prize.getAmount()))));
     }
 
     public void flushAllOnShutdown() {
@@ -210,11 +207,11 @@ public class CaseGuiManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof MenuHolder holder)) return;
-        if ("EDITOR".equals(holder.type)) return; // В редакторе можно свободно складывать лут
+        if ("EDITOR".equals(holder.type)) return;
 
         event.setCancelled(true);
         if (!"PREVIEW".equals(holder.type) || !(event.getWhoClicked() instanceof Player player)) return;
-        if (event.getRawSlot() != 40) return;
+        if (event.getRawSlot() != 22) return;
 
         String caseId = holder.caseId;
         if (event.getClick() == ClickType.LEFT) {
@@ -230,7 +227,7 @@ public class CaseGuiManager implements Listener {
             int cost = plugin.getConfig().getInt("cases." + caseId + ".exp-cost", 15);
             if (player.getLevel() < cost) {
                 String raw = plugin.getConfig().getString("messages.prefix", "") + plugin.getConfig().getString("messages.no-exp", "");
-                player.sendMessage(plugin.color(raw.replace("%cost%", String.valueOf(cost))));
+                player.sendMessage(cleanText(raw.replace("%cost%", String.valueOf(cost))));
                 player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
                 return;
             }
@@ -259,7 +256,7 @@ public class CaseGuiManager implements Listener {
                 if (item != null && item.getType() != Material.AIR) items.add(item.clone());
             }
             storage.setLoot(holder.caseId, items);
-            player.sendMessage(plugin.color("&aЛут для кейса &e" + holder.caseId + " &aсохранён (" + items.size() + " шт.)!"));
+            player.sendMessage(cleanText("&aЛут для кейса &e" + holder.caseId + " &aсохранён (" + items.size() + " шт.)!"));
         }
     }
 
