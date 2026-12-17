@@ -103,11 +103,48 @@ public class CaseGuiManager implements Listener {
 
     public void openEditor(Player player, String caseId) {
         Inventory inv = Bukkit.createInventory(new MenuHolder(caseId, "EDITOR"), 54, cleanText("&8Редактор лута: " + caseId));
-        List<ItemStack> loot = storage.getLoot(caseId);
-        for (int i = 0; i < Math.min(loot.size(), 54); i++) {
-            inv.setItem(i, loot.get(i).clone());
-        }
+        renderEditor(inv, caseId);
         player.openInventory(inv);
+    }
+
+    private void renderEditor(Inventory inv, String caseId) {
+        inv.clear();
+        List<CaseStorage.LootEntry> entries = storage.getLootEntries(caseId);
+        int totalWeight = 0;
+        for (CaseStorage.LootEntry e : entries) totalWeight += e.getWeight();
+
+        for (int i = 0; i < Math.min(entries.size(), 45); i++) {
+            CaseStorage.LootEntry entry = entries.get(i);
+            ItemStack display = entry.getItem().clone();
+            ItemMeta meta = display.getItemMeta();
+            if (meta != null) {
+                List<Component> lore = meta.hasLore() && meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+                double realChance = totalWeight > 0 ? (entry.getWeight() * 100.0 / totalWeight) : 0;
+                lore.add(Component.empty());
+                lore.add(cleanText("&7Вес (шанс): &e" + entry.getWeight() + "% &8(реальный: &a" + String.format(Locale.US, "%.1f", realChance) + "%&8)"));
+                lore.add(cleanText("&aЛКМ &7— прибавить &a+5%"));
+                lore.add(cleanText("&cПКМ &7— убавить &c-5%"));
+                lore.add(cleanText("&eShift + ЛКМ/ПКМ &7— забрать предмет"));
+                meta.lore(lore);
+                display.setItemMeta(meta);
+            }
+            inv.setItem(i, display);
+        }
+
+        ItemStack gray = makeDecor(Material.GRAY_STAINED_GLASS_PANE);
+        for (int i = 45; i < 54; i++) inv.setItem(i, gray);
+
+        ItemStack info = new ItemStack(Material.BOOK);
+        ItemMeta infoMeta = info.getItemMeta();
+        if (infoMeta != null) {
+            infoMeta.displayName(cleanText("&6Подсказка по редактору"));
+            infoMeta.lore(List.of(
+                    cleanText("&7Нажмите по предмету в &eсвоём инвентаре&7,"),
+                    cleanText("&7чтобы добавить его в кейс (шанс 10%).")
+            ));
+            info.setItemMeta(infoMeta);
+        }
+        inv.setItem(49, info);
     }
 
     public void startRoll(Player player, String caseId) {
@@ -115,11 +152,14 @@ public class CaseGuiManager implements Listener {
             player.sendMessage(plugin.msg("already-rolling"));
             return;
         }
-        List<ItemStack> loot = storage.getLoot(caseId);
-        if (loot.isEmpty()) {
+        List<CaseStorage.LootEntry> entries = storage.getLootEntries(caseId);
+        if (entries.isEmpty()) {
             player.sendMessage(cleanText("&cВ этом кейсе пока не настроен лут! (/expcase editor " + caseId + ")"));
             return;
         }
+
+        ItemStack wonItem = storage.rollWeightedReward(caseId);
+        if (wonItem == null) return;
 
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("cases." + caseId);
         Component title = cleanText(sec != null ? sec.getString("gui-title", "КЕЙС") : "КЕЙС");
@@ -134,7 +174,6 @@ public class CaseGuiManager implements Listener {
             inv.setItem(s, bars);
         }
 
-        ItemStack wonItem = loot.get(ThreadLocalRandom.current().nextInt(loot.size())).clone();
         ActiveRoll roll = new ActiveRoll(wonItem);
         activeRolls.put(player.getUniqueId(), roll);
         player.openInventory(inv);
@@ -159,12 +198,13 @@ public class CaseGuiManager implements Listener {
                         }
                     }, 30L);
                 } else {
-                    inv.setItem(22, loot.get(ThreadLocalRandom.current().nextInt(loot.size())).clone());
+                    ItemStack rnd = entries.get(ThreadLocalRandom.current().nextInt(entries.size())).getItem().clone();
+                    inv.setItem(22, rnd);
                     player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
                 }
             }
         }, 0L, 3L);
-                                }
+                                    }
         private ItemStack makeDecor(Material mat) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
@@ -212,11 +252,16 @@ public class CaseGuiManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof MenuHolder holder)) return;
-        if ("EDITOR".equals(holder.type)) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
 
         event.setCancelled(true);
-        if (!"PREVIEW".equals(holder.type) || !(event.getWhoClicked() instanceof Player player)) return;
-        if (event.getRawSlot() != 22) return;
+
+        if ("EDITOR".equals(holder.type)) {
+            handleEditorClick(event, player, holder.caseId);
+            return;
+        }
+
+        if (!"PREVIEW".equals(holder.type) || event.getRawSlot() != 22) return;
 
         String caseId = holder.caseId;
         if (event.getClick() == ClickType.LEFT) {
@@ -241,9 +286,56 @@ public class CaseGuiManager implements Listener {
         }
     }
 
+    private void handleEditorClick(InventoryClickEvent event, Player player, String caseId) {
+        int rawSlot = event.getRawSlot();
+        List<CaseStorage.LootEntry> entries = storage.getLootEntries(caseId);
+
+        // Клик по нижнему инвентарю игрока -> добавить предмет в кейс (шанс 10%)
+        if (rawSlot >= 54) {
+            ItemStack clicked = event.getCurrentItem();
+            if (clicked == null || clicked.getType() == Material.AIR) return;
+            if (entries.size() >= 45) {
+                player.sendMessage(cleanText("&cВ кейсе максимум 45 слотов для лута!"));
+                return;
+            }
+            entries.add(new CaseStorage.LootEntry(clicked.clone(), 10));
+            storage.setLootEntries(caseId, entries);
+            renderEditor(event.getInventory(), caseId);
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
+            return;
+        }
+
+        // Клик по предмету в редакторе (слоты 0..44)
+        if (rawSlot < 0 || rawSlot >= entries.size()) return;
+        CaseStorage.LootEntry entry = entries.get(rawSlot);
+        ClickType click = event.getClick();
+
+        if (click == ClickType.SHIFT_LEFT || click == ClickType.SHIFT_RIGHT) {
+            ItemStack removed = entries.remove(rawSlot).getItem().clone();
+            HashMap<Integer, ItemStack> left = player.getInventory().addItem(removed);
+            for (ItemStack drop : left.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), drop);
+            }
+            storage.setLootEntries(caseId, entries);
+            renderEditor(event.getInventory(), caseId);
+            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1f);
+        } else if (click == ClickType.LEFT) {
+            entry.setWeight(entry.getWeight() + 5);
+            storage.setLootEntries(caseId, entries);
+            renderEditor(event.getInventory(), caseId);
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.3f);
+        } else if (click == ClickType.RIGHT) {
+            int next = entry.getWeight() - 5;
+            entry.setWeight(Math.max(1, next));
+            storage.setLootEntries(caseId, entries);
+            renderEditor(event.getInventory(), caseId);
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 0.8f);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof MenuHolder holder && !"EDITOR".equals(holder.type)) {
+        if (event.getInventory().getHolder() instanceof MenuHolder) {
             event.setCancelled(true);
         }
     }
@@ -256,12 +348,8 @@ public class CaseGuiManager implements Listener {
         if ("ROLLING".equals(holder.type)) {
             finishRoll(player);
         } else if ("EDITOR".equals(holder.type)) {
-            List<ItemStack> items = new ArrayList<>();
-            for (ItemStack item : event.getInventory().getContents()) {
-                if (item != null && item.getType() != Material.AIR) items.add(item.clone());
-            }
-            storage.setLoot(holder.caseId, items);
-            player.sendMessage(cleanText("&aЛут для кейса &e" + holder.caseId + " &aсохранён (" + items.size() + " шт.)!"));
+            storage.saveAll();
+            player.sendMessage(cleanText("&aЛут и шансы для кейса &e" + holder.caseId + " &aсохранены!"));
         }
     }
 
