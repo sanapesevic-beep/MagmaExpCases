@@ -1,8 +1,8 @@
 package ru.magmaworld.expcases;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -72,13 +72,11 @@ public class CaseGuiManager implements Listener {
         ItemStack pane = makeDecor(paneMat != null ? paneMat : Material.LIGHT_BLUE_STAINED_GLASS_PANE);
         for (int i = 0; i < 54; i++) inv.setItem(i, pane);
 
-        // Решётки крестом вокруг центрального слота 22 (как на скриншоте)
         ItemStack bars = makeDecor(Material.IRON_BARS);
         for (int s : new int[]{13, 21, 23, 31}) {
             inv.setItem(s, bars);
         }
 
-        // Краситель строго по центру (слот 22)
         Material dyeMat = Material.matchMaterial(sec.getString("dye-material", "LIGHT_BLUE_DYE"));
         ItemStack dye = new ItemStack(dyeMat != null ? dyeMat : Material.LIGHT_BLUE_DYE);
         ItemMeta meta = dye.getItemMeta();
@@ -166,8 +164,8 @@ public class CaseGuiManager implements Listener {
                 }
             }
         }, 0L, 3L);
-                        }
-                    private ItemStack makeDecor(Material mat) {
+                                }
+        private ItemStack makeDecor(Material mat) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
@@ -189,11 +187,18 @@ public class CaseGuiManager implements Listener {
             player.getWorld().dropItemNaturally(player.getLocation(), drop);
         }
 
-        String itemName = prize.hasItemMeta() && prize.getItemMeta().hasDisplayName()
-                ? PlainTextComponentSerializer.plainText().serialize(prize.getItemMeta().displayName())
-                : prize.getType().name();
+        Component itemComp = (prize.hasItemMeta() && prize.getItemMeta().hasDisplayName())
+                ? prize.getItemMeta().displayName()
+                : Component.translatable(prize.translationKey());
+
         String raw = plugin.getConfig().getString("messages.prefix", "") + plugin.getConfig().getString("messages.won-item", "");
-        player.sendMessage(cleanText(raw.replace("%item%", itemName).replace("%amount%", String.valueOf(prize.getAmount()))));
+        Component finalMsg = cleanText(raw.replace("%amount%", String.valueOf(prize.getAmount())))
+                .replaceText(TextReplacementConfig.builder()
+                        .matchLiteral("%item%")
+                        .replacement(itemComp)
+                        .build());
+
+        player.sendMessage(finalMsg);
     }
 
     public void flushAllOnShutdown() {
@@ -265,4 +270,3 @@ public class CaseGuiManager implements Listener {
         finishRoll(event.getPlayer());
     }
 }
-
