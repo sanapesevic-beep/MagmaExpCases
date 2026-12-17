@@ -1,0 +1,10 @@
+name: MagmaExpCases
+version: '1.0'
+main: ru.magmaworld.expcases.MagmaExpCasesPlugin
+api-version: '1.21'
+commands:
+  expcase:
+    description: Управление кейсами за опыт
+    aliases: [expcases, ecase]
+    permission: magmaexpcases.admin
+    
