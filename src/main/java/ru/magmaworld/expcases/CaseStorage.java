@@ -101,7 +101,8 @@ public class CaseStorage {
             }
         }
     }
-        public void saveAll() {
+
+    public void saveAll() {
         data.set("blocks", null);
         for (Map.Entry<String, String> entry : blockLocations.entrySet()) {
             data.set("blocks." + entry.getKey(), entry.getValue());
@@ -139,13 +140,17 @@ public class CaseStorage {
     }
 
     public void spawnHologram(Location blockLoc, String caseId) {
+        if (blockLoc == null || blockLoc.getWorld() == null) return;
         removeHologram(blockLoc);
+
         Location holoLoc = blockLoc.clone().add(0.5, 1.25, 0.5);
+        String title = plugin.getConfig().getString("cases." + caseId + ".gui-title", caseId.toUpperCase());
+        int cost = plugin.getConfig().getInt("cases." + caseId + ".exp-cost", 15);
+
+        String rawText = "&f" + title + "\n&7Нажмите, чтобы открыть &8(&a" + cost + " ур.&8)";
+        Component text = plugin.color(rawText).decoration(TextDecoration.ITALIC, false);
+
         blockLoc.getWorld().spawn(holoLoc, TextDisplay.class, td -> {
-            String title = plugin.getConfig().getString("cases." + caseId + ".gui-title", caseId.toUpperCase());
-            int cost = plugin.getConfig().getInt("cases." + caseId + ".exp-cost", 15);
-            Component text = plugin.color("&f" + title + "\n&7Нажмите, чтобы открыть &8(&a" + cost + " ур.&8)")
-                    .decoration(TextDecoration.ITALIC, false);
             td.text(text);
             td.setBillboard(Display.Billboard.CENTER);
             td.setSeeThrough(false);
@@ -161,7 +166,7 @@ public class CaseStorage {
     public void removeHologram(Location blockLoc) {
         if (blockLoc == null || blockLoc.getWorld() == null) return;
         Location center = blockLoc.clone().add(0.5, 1.25, 0.5);
-        for (Entity entity : center.getWorld().getNearbyEntities(center, 0.8, 1.2, 0.8)) {
+        for (Entity entity : center.getWorld().getNearbyEntities(center, 1.0, 1.6, 1.0)) {
             if (entity instanceof TextDisplay && entity.getScoreboardTags().contains("magma_exp_case_holo")) {
                 entity.remove();
             }
