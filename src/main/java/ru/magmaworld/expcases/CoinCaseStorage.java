@@ -163,9 +163,9 @@ String path = "cases." + data.getId();
 config.set(path + ".name", data.getDisplayName());
 config.set(path + ".price", data.getPrice());
 config.set(path + ".icon", data.getIcon().name());
-List> entriesToSave = new ArrayList<>();
+ArrayList entriesToSave = new ArrayList();
 for (LootEntry entry : data.getLoot()) {
-Map<String, Object> map = new LinkedHashMap<>();
+LinkedHashMap map = new LinkedHashMap();
 map.put("item", entry.getItem());
 map.put("weight", entry.getWeight());
 entriesToSave.add(map);
