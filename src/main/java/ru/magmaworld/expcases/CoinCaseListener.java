@@ -60,6 +60,11 @@ public class CoinCaseListener implements Listener {
         if (!(top.getHolder() instanceof CoinCaseManager.CoinMenuHolder holder)) return;
 
         CoinCaseManager.MenuType type = holder.getType();
+        if (type == CoinCaseManager.MenuType.ROLLING) {
+            event.setCancelled(true);
+            return;
+        }
+
         String caseId = holder.getCaseId();
 
         if (type == CoinCaseManager.MenuType.MAIN) {
