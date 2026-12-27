@@ -9,6 +9,15 @@ messages:
   case-unbound: "&cПривязка кейса с блока удалена!"
   reload: "&aКонфигурация плагина успешно перезагружена!"
 
+coin-cases:
+  economy:
+    use-vault: true
+    currency-name: "монеток"
+  hologram:
+    height-offset: 1.55
+    title: "&#C800FFКейсы за монетки"
+    subtitle: "&#E100FFЛКМ / ПКМ &7— открыть меню"
+
 cases:
   resources:
     name: "&b| Кейс с ресурсами"
