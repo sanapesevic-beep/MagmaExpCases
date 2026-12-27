@@ -123,8 +123,10 @@ double price = cs.getDouble("price", 10000);
 Material icon = Material.matchMaterial(cs.getString("icon", "CHEST"));
 if (icon == null) icon = Material.CHEST;
 CoinCaseData data = new CoinCaseData(id.toLowerCase(), name, price, icon);
-List> loadedLoot = cs.getMapList("loot");
-for (Map<?, ?> map : loadedLoot) {
+List<?> rawLoot = cs.getList("loot");
+if (rawLoot != null) {
+for (Object obj : rawLoot) {
+if (obj instanceof Map<?, ?> map) {
 Object itemObj = map.get("item");
 Object weightObj = map.get("weight");
 if (itemObj instanceof ItemStack stack && !stack.getType().isAir()) {
@@ -133,6 +135,8 @@ if (weightObj instanceof Number n) {
 weight = n.intValue();
 }
 data.getLoot().add(new LootEntry(stack, weight));
+}
+}
 }
 }
 cases.put(id.toLowerCase(), data);
@@ -163,9 +167,9 @@ String path = "cases." + data.getId();
 config.set(path + ".name", data.getDisplayName());
 config.set(path + ".price", data.getPrice());
 config.set(path + ".icon", data.getIcon().name());
-ArrayList entriesToSave = new ArrayList();
+List<Map<String, Object>> entriesToSave = new ArrayList<>();
 for (LootEntry entry : data.getLoot()) {
-LinkedHashMap map = new LinkedHashMap();
+Map<String, Object> map = new LinkedHashMap<>();
 map.put("item", entry.getItem());
 map.put("weight", entry.getWeight());
 entriesToSave.add(map);
