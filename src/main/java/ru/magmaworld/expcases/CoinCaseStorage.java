@@ -10,7 +10,12 @@ import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class CoinCaseStorage {
 
@@ -116,7 +121,9 @@ public class CoinCaseStorage {
 
     public void load() {
         if (!file.exists()) {
-            file.getParentFile().mkdirs();
+            if (file.getParentFile() != null) {
+                file.getParentFile().mkdirs();
+            }
             this.config = new YamlConfiguration();
             createDefaults();
             saveAll();
@@ -194,14 +201,14 @@ public class CoinCaseStorage {
             config.set(path + ".price", data.getPrice());
             config.set(path + ".icon", data.getIcon().name());
 
-            List> lootList = new ArrayList<>();
+            List> serializedLoot = new ArrayList<>();
             for (LootEntry entry : data.getLoot()) {
                 Map<String, Object> map = new LinkedHashMap<>();
                 map.put("item", entry.getItem());
                 map.put("weight", entry.getWeight());
-                lootList.add(map);
+                serializedLoot.add(map);
             }
-            config.set(path + ".loot", lootList);
+            config.set(path + ".loot", serializedLoot);
         }
 
         try {
