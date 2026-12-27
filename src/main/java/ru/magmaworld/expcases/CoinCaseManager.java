@@ -19,15 +19,26 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
 
 public class CoinCaseManager {
 
     public enum MenuType {
         MAIN,
         VIEW_LOOT,
-        EDIT_LOOT
+        EDIT_LOOT,
+        ROLLING
     }
 
     public static class CoinMenuHolder implements InventoryHolder {
@@ -76,6 +87,7 @@ public class CoinCaseManager {
     private final CoinCaseStorage storage;
     private final NamespacedKey hologramKey;
     private final Map<String, UUID> holograms = new HashMap<>();
+    private final Set<UUID> rollingPlayers = new HashSet<>();
     private final Random random = new Random();
 
     public CoinCaseManager(MagmaExpCasesPlugin plugin, CoinCaseStorage storage) {
@@ -86,6 +98,10 @@ public class CoinCaseManager {
 
     public CoinCaseStorage getStorage() {
         return storage;
+    }
+
+    public boolean isRolling(UUID playerId) {
+        return rollingPlayers.contains(playerId);
     }
 
     public void saveAll() {
@@ -118,7 +134,11 @@ public class CoinCaseManager {
         String key = storage.toBlockKey(blockLoc);
         removeHologram(blockLoc);
 
-        Location holoLoc = blockLoc.clone().add(0.5, 1.55, 0.5);
+        double heightOffset = plugin.getConfig().getDouble("coin-cases.hologram.height-offset", 1.55);
+        String title = plugin.getConfig().getString("coin-cases.hologram.title", "&#C800FFКейсы за монетки");
+        String subtitle = plugin.getConfig().getString("coin-cases.hologram.subtitle", "&#E100FFЛКМ / ПКМ &7— открыть меню");
+
+        Location holoLoc = blockLoc.clone().add(0.5, heightOffset, 0.5);
         TextDisplay display = blockLoc.getWorld().spawn(holoLoc, TextDisplay.class, td -> {
             td.setBillboard(Display.Billboard.CENTER);
             td.setShadowed(true);
@@ -127,9 +147,9 @@ public class CoinCaseManager {
             td.getPersistentDataContainer().set(hologramKey, PersistentDataType.BYTE, (byte) 1);
 
             Component text = Component.text()
-                    .append(legacy("&#C800FFКейсы за монетки"))
+                    .append(legacy(title))
                     .append(Component.newline())
-                    .append(legacy("&#E100FFЛКМ / ПКМ §7— открыть меню"))
+                    .append(legacy(subtitle))
                     .build();
             td.text(text);
         });
@@ -175,6 +195,11 @@ public class CoinCaseManager {
     }
 
     public void openMainMenu(Player player) {
+        if (rollingPlayers.contains(player.getUniqueId())) {
+            player.sendMessage(plugin.msg("already-rolling"));
+            return;
+        }
+
         CoinMenuHolder holder = new CoinMenuHolder(MenuType.MAIN, null);
         Inventory inv = Bukkit.createInventory(holder, 27, legacy("&#9D00FFКейсы за монетки"));
         holder.setInventory(inv);
@@ -194,11 +219,11 @@ public class CoinCaseManager {
             meta.displayName(legacy("&#E100FF" + data.getDisplayName()));
 
             List<Component> lore = new ArrayList<>();
-            lore.add(legacy("&#9D00FFЦена: §f" + formatMoney(data.getPrice()) + " монеток"));
-            lore.add(legacy("§7Предметов в пуле: §f" + data.getLoot().size()));
+            lore.add(legacy("&#9D00FFЦена: &f" + formatMoney(data.getPrice()) + " монеток"));
+            lore.add(legacy("&7Предметов в пуле: &f" + data.getLoot().size()));
             lore.add(Component.empty());
-            lore.add(legacy("&#C800FFЛКМ §7— купить и открыть"));
-            lore.add(legacy("&#9D00FFПКМ §7— просмотр наград и шансов"));
+            lore.add(legacy("&#C800FFЛКМ &7— купить и открыть"));
+            lore.add(legacy("&#9D00FFПКМ &7— просмотр наград и шансов"));
             meta.lore(lore);
             item.setItemMeta(meta);
 
@@ -227,7 +252,7 @@ public class CoinCaseManager {
 
             double percent = totalWeight > 0 ? (entry.getWeight() * 100.0) / totalWeight : 0.0;
             lore.add(Component.empty());
-            lore.add(legacy("&#E100FFШанс: §f" + String.format(Locale.US, "%.1f%%", percent) + " §7(вес " + entry.getWeight() + ")"));
+            lore.add(legacy("&#E100FFШанс: &f" + String.format(Locale.US, "%.1f%%", percent) + " &7(вес " + entry.getWeight() + ")"));
             meta.lore(lore);
             view.setItemMeta(meta);
             inv.setItem(i, view);
@@ -261,10 +286,10 @@ public class CoinCaseManager {
 
             double percent = totalWeight > 0 ? (entry.getWeight() * 100.0) / totalWeight : 0.0;
             lore.add(Component.empty());
-            lore.add(legacy("&#E100FFШанс: §f" + String.format(Locale.US, "%.1f%%", percent) + " §7(вес " + entry.getWeight() + ")"));
-            lore.add(legacy("&#C800FFПКМ §7— +5 к весу/шансу"));
-            lore.add(legacy("&#9D00FFЛКМ §7— -5 к весу/шансу"));
-            lore.add(legacy("§cShift + Клик §7— удалить предмет"));
+            lore.add(legacy("&#E100FFШанс: &f" + String.format(Locale.US, "%.1f%%", percent) + " &7(вес " + entry.getWeight() + ")"));
+            lore.add(legacy("&#C800FFПКМ &7— +5 к весу/шансу"));
+            lore.add(legacy("&#9D00FFЛКМ &7— -5 к весу/шансу"));
+            lore.add(legacy("&cShift + Клик &7— удалить предмет"));
             meta.lore(lore);
             view.setItemMeta(meta);
             inv.setItem(i, view);
@@ -274,8 +299,8 @@ public class CoinCaseManager {
         ItemMeta infoMeta = info.getItemMeta();
         infoMeta.displayName(legacy("&#E100FFКак добавлять лут"));
         infoMeta.lore(List.of(
-                legacy("§7Кликни предметом из инвентаря,"),
-                legacy("§7чтобы добавить его в кейс.")
+                legacy("&7Кликни предметом из инвентаря,"),
+                legacy("&7чтобы добавить его в кейс.")
         ));
         info.setItemMeta(infoMeta);
         inv.setItem(49, info);
@@ -284,6 +309,12 @@ public class CoinCaseManager {
     }
 
     public void buyAndOpenCase(Player player, String caseId) {
+        UUID uuid = player.getUniqueId();
+        if (rollingPlayers.contains(uuid)) {
+            player.sendMessage(plugin.msg("already-rolling"));
+            return;
+        }
+
         CoinCaseStorage.CoinCaseData data = storage.getCase(caseId);
         if (data == null) return;
 
@@ -299,7 +330,7 @@ public class CoinCaseManager {
 
         double price = data.getPrice();
         if (!plugin.getEconomy().has(player, price)) {
-            player.sendMessage(legacy("&#E100FFНедостаточно монеток. Нужно: §f" + formatMoney(price)));
+            player.sendMessage(legacy("&#E100FFНедостаточно монеток. Нужно: &f" + formatMoney(price)));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -312,14 +343,102 @@ public class CoinCaseManager {
         CoinCaseStorage.LootEntry chosen = rollLoot(data);
         if (chosen == null) return;
 
-        ItemStack reward = chosen.getItem().clone();
-        HashMap<Integer, ItemStack> left = player.getInventory().addItem(reward);
+        startRollAnimation(player, data, chosen);
+    }
+
+    private void startRollAnimation(Player player, CoinCaseStorage.CoinCaseData data, CoinCaseStorage.LootEntry chosen) {
+        UUID uuid = player.getUniqueId();
+        rollingPlayers.add(uuid);
+
+        CoinMenuHolder holder = new CoinMenuHolder(MenuType.ROLLING, data.getId());
+        Inventory inv = Bukkit.createInventory(holder, 27, legacy("&#9D00FFОткрытие: " + data.getDisplayName()));
+        holder.setInventory(inv);
+
+        ItemStack glass = makeGlass(Material.PURPLE_STAINED_GLASS_PANE);
+        ItemStack marker = makeGlass(Material.MAGENTA_STAINED_GLASS_PANE);
+        for (int i = 0; i < inv.getSize(); i++) {
+            inv.setItem(i, glass);
+        }
+        inv.setItem(4, marker);
+        inv.setItem(22, marker);
+
+        player.openInventory(inv);
+
+        List<CoinCaseStorage.LootEntry> pool = data.getLoot();
+        ItemStack finalReward = chosen.getItem().clone();
+
+        new BukkitRunnable() {
+            int tick = 0;
+            final int totalTicks = 28;
+            int slowStep = 0;
+            int nextChangeTick = 0;
+
+            @Override
+            public void run() {
+                if (!player.isOnline()) {
+                    giveReward(player, data, finalReward);
+                    rollingPlayers.remove(uuid);
+                    cancel();
+                    return;
+                }
+
+                if (player.getOpenInventory().getTopInventory().getHolder() != holder) {
+                    player.openInventory(inv);
+                }
+
+                if (tick >= nextChangeTick) {
+                    if (tick >= totalTicks) {
+                        for (int slot = 9; slot <= 17; slot++) {
+                            inv.setItem(slot, glass);
+                        }
+                        inv.setItem(13, finalReward);
+                        player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.15f);
+                        giveReward(player, data, finalReward);
+                        rollingPlayers.remove(uuid);
+                        cancel();
+                        return;
+                    }
+
+                    for (int slot = 9; slot <= 17; slot++) {
+                        if (slot == 13 && tick >= totalTicks - 3) {
+                            inv.setItem(slot, finalReward);
+                        } else {
+                            CoinCaseStorage.LootEntry randomEntry = pool.get(random.nextInt(pool.size()));
+                            inv.setItem(slot, randomEntry.getItem().clone());
+                        }
+                    }
+
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
+                    slowStep++;
+                    int interval = slowStep < 10 ? 1 : (slowStep < 16 ? 2 : 3);
+                    nextChangeTick = tick + interval;
+                }
+
+                tick++;
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void giveReward(Player player, CoinCaseStorage.CoinCaseData data, ItemStack reward) {
+        HashMap<Integer, ItemStack> left = player.getInventory().addItem(reward.clone());
         for (ItemStack drop : left.values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), drop);
         }
 
-        player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
-        player.sendMessage(legacy("&#C800FFВы открыли кейс §f" + data.getDisplayName() + " &#C800FFи получили награду!"));
+        String itemName = getItemDisplayName(reward);
+        String msg = plugin.getConfig().getString("messages.won-item", "&aВы выиграли: &f%item% &7(x%amount%)")
+                .replace("%item%", itemName)
+                .replace("%amount%", String.valueOf(reward.getAmount()));
+        player.sendMessage(plugin.color(plugin.getConfig().getString("messages.prefix", "") + msg));
+    }
+
+    private String getItemDisplayName(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && meta.hasDisplayName() && meta.displayName() != null) {
+            return LegacyComponentSerializer.legacyAmpersand().serialize(meta.displayName());
+        }
+        String raw = item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return raw;
     }
 
     private CoinCaseStorage.LootEntry rollLoot(CoinCaseStorage.CoinCaseData data) {
