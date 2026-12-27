@@ -2,9 +2,21 @@ name: MagmaExpCases
 version: '1.0'
 main: ru.magmaworld.expcases.MagmaExpCasesPlugin
 api-version: '1.21'
+softdepend: [Vault]
+
 commands:
   expcase:
     description: Управление кейсами за опыт
     aliases: [expcases, ecase]
     permission: magmaexpcases.admin
+  coincase:
+    description: Кейсы за монетки
+    usage: /coincase [menu|bind|unbind|loot <кейс>|reload]
+    permission: magmaexpcases.use
+
+permissions:
+  magmaexpcases.use:
+    default: true
+  magmaexpcases.admin:
+    default: op
     
