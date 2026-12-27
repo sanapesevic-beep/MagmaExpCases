@@ -2,30 +2,49 @@ package ru.magmaworld.expcases;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.milkbowl.vault.economy.Economy;
 import org.bukkit.NamespacedKey;
+import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class MagmaExpCasesPlugin extends JavaPlugin {
 
     private CaseStorage storage;
     private CaseGuiManager guiManager;
+    private CoinCaseStorage coinStorage;
+    private CoinCaseManager coinCaseManager;
+    private Economy economy;
     private NamespacedKey keyTag;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        setupEconomy();
+
         this.keyTag = new NamespacedKey(this, "magma_exp_case_key");
         this.storage = new CaseStorage(this);
         this.guiManager = new CaseGuiManager(this, storage);
 
+        this.coinStorage = new CoinCaseStorage(this);
+        this.coinCaseManager = new CoinCaseManager(this, coinStorage);
+
         getServer().getPluginManager().registerEvents(guiManager, this);
         getServer().getPluginManager().registerEvents(new CaseListener(this, storage, guiManager), this);
+        getServer().getPluginManager().registerEvents(new CoinCaseListener(this, coinCaseManager), this);
 
         CaseCommand cmd = new CaseCommand(this, storage, guiManager);
         if (getCommand("expcase") != null) {
             getCommand("expcase").setExecutor(cmd);
             getCommand("expcase").setTabCompleter(cmd);
         }
+
+        CoinCaseCommand coinCmd = new CoinCaseCommand(this, coinCaseManager);
+        if (getCommand("coincase") != null) {
+            getCommand("coincase").setExecutor(coinCmd);
+            getCommand("coincase").setTabCompleter(coinCmd);
+        }
+
+        coinCaseManager.respawnAllHolograms();
     }
 
     @Override
@@ -33,9 +52,31 @@ public class MagmaExpCasesPlugin extends JavaPlugin {
         if (guiManager != null) {
             guiManager.flushAllOnShutdown();
         }
+        if (coinCaseManager != null) {
+            coinCaseManager.removeAllHolograms();
+            coinCaseManager.saveAll();
+        }
         if (storage != null) {
             storage.saveAll();
         }
+    }
+
+    private void setupEconomy() {
+        if (getServer().getPluginManager().getPlugin("Vault") == null) {
+            return;
+        }
+        RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
+        if (rsp != null) {
+            this.economy = rsp.getProvider();
+        }
+    }
+
+    public boolean hasEconomy() {
+        return economy != null;
+    }
+
+    public Economy getEconomy() {
+        return economy;
     }
 
     public Component color(String text) {
@@ -55,5 +96,13 @@ public class MagmaExpCasesPlugin extends JavaPlugin {
 
     public CaseStorage getStorage() {
         return storage;
+    }
+
+    public CoinCaseStorage getCoinStorage() {
+        return coinStorage;
+    }
+
+    public CoinCaseManager getCoinCaseManager() {
+        return coinCaseManager;
     }
 }
