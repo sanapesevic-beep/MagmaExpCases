@@ -3,11 +3,15 @@ package ru.magmaworld.expcases;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.milkbowl.vault.economy.Economy;
+import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public class MagmaExpCasesPlugin extends JavaPlugin {
+public class MagmaExpCasesPlugin extends JavaPlugin implements Listener {
 
     private CaseStorage storage;
     private CaseGuiManager guiManager;
@@ -28,6 +32,7 @@ public class MagmaExpCasesPlugin extends JavaPlugin {
         this.coinStorage = new CoinCaseStorage(this);
         this.coinCaseManager = new CoinCaseManager(this, coinStorage);
 
+        getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(guiManager, this);
         getServer().getPluginManager().registerEvents(new CaseListener(this, storage, guiManager), this);
         getServer().getPluginManager().registerEvents(new CoinCaseListener(this, coinCaseManager), this);
@@ -45,6 +50,7 @@ public class MagmaExpCasesPlugin extends JavaPlugin {
         }
 
         coinCaseManager.respawnAllHolograms();
+        Bukkit.getScheduler().runTaskLater(this, this::respawnExpCaseHolograms, 40L);
     }
 
     @Override
@@ -57,7 +63,19 @@ public class MagmaExpCasesPlugin extends JavaPlugin {
             coinCaseManager.saveAll();
         }
         if (storage != null) {
+            storage.removeAllHolograms();
             storage.saveAll();
+        }
+    }
+
+    @EventHandler
+    public void onWorldLoad(WorldLoadEvent event) {
+        respawnExpCaseHolograms();
+    }
+
+    private void respawnExpCaseHolograms() {
+        if (storage != null) {
+            storage.respawnAllHolograms();
         }
     }
 
