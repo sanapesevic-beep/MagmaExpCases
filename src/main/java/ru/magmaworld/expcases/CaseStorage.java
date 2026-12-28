@@ -56,7 +56,9 @@ public class CaseStorage {
     public void load() {
         if (!dataFile.exists()) {
             try {
-                plugin.getDataFolder().mkdirs();
+                if (dataFile.getParentFile() != null) {
+                    dataFile.getParentFile().mkdirs();
+                }
                 dataFile.createNewFile();
             } catch (IOException e) {
                 e.printStackTrace();
@@ -69,9 +71,9 @@ public class CaseStorage {
         if (data.isConfigurationSection("blocks")) {
             for (String locKey : data.getConfigurationSection("blocks").getKeys(false)) {
                 String caseId = data.getString("blocks." + locKey);
-                blockLocations.put(locKey, caseId);
-                Location loc = stringToLoc(locKey);
-                if (loc != null) spawnHologram(loc, caseId);
+                if (caseId != null) {
+                    blockLocations.put(locKey, caseId);
+                }
             }
         }
 
@@ -128,19 +130,48 @@ public class CaseStorage {
     }
 
     private String locToString(Location loc) {
+        if (loc == null || loc.getWorld() == null) return null;
         return loc.getWorld().getName() + ";" + loc.getBlockX() + ";" + loc.getBlockY() + ";" + loc.getBlockZ();
     }
 
     private Location stringToLoc(String str) {
+        if (str == null) return null;
         String[] parts = str.split(";");
         if (parts.length != 4) return null;
         World world = Bukkit.getWorld(parts[0]);
         if (world == null) return null;
-        return new Location(world, Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
+        try {
+            int x = Integer.parseInt(parts[1]);
+            int y = Integer.parseInt(parts[2]);
+            int z = Integer.parseInt(parts[3]);
+            return new Location(world, x, y, z);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public void respawnAllHolograms() {
+        for (Map.Entry<String, String> entry : blockLocations.entrySet()) {
+            Location loc = stringToLoc(entry.getKey());
+            if (loc != null && loc.getWorld() != null) {
+                loc.getWorld().getChunkAtAsync(loc).thenRun(() ->
+                        Bukkit.getScheduler().runTask(plugin, () -> spawnHologram(loc, entry.getValue()))
+                );
+            }
+        }
+    }
+
+    public void removeAllHolograms() {
+        for (String locKey : blockLocations.keySet()) {
+            Location loc = stringToLoc(locKey);
+            if (loc != null) {
+                removeHologram(loc);
+            }
+        }
     }
 
     public void spawnHologram(Location blockLoc, String caseId) {
-        if (blockLoc == null || blockLoc.getWorld() == null) return;
+        if (blockLoc == null || blockLoc.getWorld() == null || caseId == null) return;
         removeHologram(blockLoc);
 
         Location holoLoc = blockLoc.clone().add(0.5, 1.25, 0.5);
@@ -155,7 +186,7 @@ public class CaseStorage {
             td.setBillboard(Display.Billboard.CENTER);
             td.setSeeThrough(false);
             td.setShadowed(true);
-            td.setPersistent(false);
+            td.setPersistent(true);
             Transformation tr = td.getTransformation();
             tr.getScale().set(0.65f, 0.65f, 0.65f);
             td.setTransformation(tr);
@@ -166,7 +197,7 @@ public class CaseStorage {
     public void removeHologram(Location blockLoc) {
         if (blockLoc == null || blockLoc.getWorld() == null) return;
         Location center = blockLoc.clone().add(0.5, 1.25, 0.5);
-        for (Entity entity : center.getWorld().getNearbyEntities(center, 1.0, 1.6, 1.0)) {
+        for (Entity entity : center.getWorld().getNearbyEntities(center, 1.2, 1.8, 1.2)) {
             if (entity instanceof TextDisplay && entity.getScoreboardTags().contains("magma_exp_case_holo")) {
                 entity.remove();
             }
@@ -174,13 +205,17 @@ public class CaseStorage {
     }
 
     public void setCaseBlock(Location loc, String caseId) {
-        blockLocations.put(locToString(loc), caseId);
+        String key = locToString(loc);
+        if (key == null) return;
+        blockLocations.put(key, caseId);
         spawnHologram(loc, caseId);
         saveAll();
     }
 
     public boolean removeCaseBlock(Location loc) {
-        boolean removed = blockLocations.remove(locToString(loc)) != null;
+        String key = locToString(loc);
+        if (key == null) return false;
+        boolean removed = blockLocations.remove(key) != null;
         if (removed) {
             removeHologram(loc);
             saveAll();
@@ -189,8 +224,8 @@ public class CaseStorage {
     }
 
     public String getCaseAtBlock(Location loc) {
-        if (loc == null || loc.getWorld() == null) return null;
-        return blockLocations.get(locToString(loc));
+        String key = locToString(loc);
+        return key != null ? blockLocations.get(key) : null;
     }
 
     public int getVirtualKeys(UUID uuid, String caseId) {
@@ -220,6 +255,7 @@ public class CaseStorage {
         if (list.isEmpty()) return null;
         int totalWeight = 0;
         for (LootEntry e : list) totalWeight += e.getWeight();
+        if (totalWeight <= 0) return list.get(0).getItem().clone();
         int r = ThreadLocalRandom.current().nextInt(totalWeight);
         int current = 0;
         for (LootEntry e : list) {
